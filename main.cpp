@@ -13,7 +13,9 @@
 #include "utils.hpp"
 
 int main(int argc, char* argv[]) {
-    bool interactive = false;
+    // Turn this off to get KPs instead of error screens. 
+    // This isn't interactive btw, as you can't really send inputs to the payload's stdin
+    bool interactive = true;
     bool skip_wait = false;
     std::vector<std::string> command_args;
 

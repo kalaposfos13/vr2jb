@@ -1,6 +1,6 @@
 #pragma once
 
-#include <libusb.h>
+#include "usbd.h"
 
 #include <string>
 

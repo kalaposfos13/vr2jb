@@ -10,6 +10,8 @@
 #include <windows.h>
 #endif
 
+// #include <libusb.h>
+
 #pragma pack(push, 1)
 struct FirmwareInfo {
     uint32_t Version;
@@ -24,16 +26,14 @@ struct FirmwareInfo {
 };
 #pragma pack(pop)
 
-PSVR2Device::PSVR2Device() : ctx(nullptr), dev_handle(nullptr) { libusb_init(&ctx); }
+PSVR2Device::PSVR2Device() : ctx(nullptr), dev_handle(nullptr) { sceUsbdInit(); }
 
 PSVR2Device::~PSVR2Device() {
     if (dev_handle) {
-        libusb_release_interface(dev_handle, CTRL_INTERFACE);
-        libusb_close(dev_handle);
+        sceUsbdReleaseInterface(dev_handle, CTRL_INTERFACE);
+        sceUsbdClose(dev_handle);
     }
-    if (ctx) {
-        libusb_exit(ctx);
-    }
+    sceUsbdExit();
 }
 
 int PSVR2Device::raw_ctrl(uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, std::vector<uint8_t>& data, int timeout) {
@@ -41,32 +41,33 @@ int PSVR2Device::raw_ctrl(uint8_t bmRequestType, uint8_t bRequest, uint16_t wVal
 
     uint16_t wLength = static_cast<uint16_t>(data.size());
 
-    return libusb_control_transfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, data.data(), wLength, timeout);
+    return sceUsbdControlTransfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, data.data(), wLength, timeout);
 }
 
 bool PSVR2Device::connect(bool ignore_version) {
     disconnect();
 
-    dev_handle = libusb_open_device_with_vid_pid(ctx, VID, PID);
+    dev_handle = sceUsbdOpenDeviceWithVidPid(VID, PID);
     if (!dev_handle) return false;
 
-    libusb_set_auto_detach_kernel_driver(dev_handle, 1);
+    // libusb_set_auto_detach_kernel_driver(dev_handle, 1);
 
     libusb_config_descriptor* cfg = nullptr;
-    libusb_device* dev = libusb_get_device(dev_handle);
+    libusb_device* dev = sceUsbdGetDevice(dev_handle);
 
 #ifndef _WIN32
     // Detach both the control interface (0) and our Bulk interface
     for (int iface : {CTRL_INTERFACE, BRIDGE_INTERFACE}) {
-        if (libusb_kernel_driver_active(dev_handle, iface) == 1) {
-            libusb_detach_kernel_driver(dev_handle, iface);
+        if (sceUsbdKernelDriverActive(dev_handle, iface) == 1) {
+            sceUsbdDetachKernelDriver(dev_handle, iface);
         }
     }
 #endif
 
     // Explicitly claim the primary bulk interface
-    libusb_claim_interface(dev_handle, CTRL_INTERFACE);
-    libusb_claim_interface(dev_handle, BRIDGE_INTERFACE);
+    int r_ctrl = sceUsbdClaimInterface(dev_handle, CTRL_INTERFACE);
+    int r_bridge = sceUsbdClaimInterface(dev_handle, BRIDGE_INTERFACE);
+    LOG_INFO << "claim ctrl=" << r_ctrl << " bridge=" << r_bridge << std::endl;
 
     firmware_mismatch = false;
 
@@ -76,9 +77,9 @@ bool PSVR2Device::connect(bool ignore_version) {
         std::vector<uint8_t> info_buffer(8 + sizeof(FirmwareInfo), 0);
         int ctrl_res = raw_ctrl(0xC2, 0x01, 0x81, CTRL_INTERFACE, info_buffer, 1000);
         if (ctrl_res < 0) {
-            libusb_release_interface(dev_handle, CTRL_INTERFACE);
-            libusb_release_interface(dev_handle, BRIDGE_INTERFACE);
-            libusb_close(dev_handle);
+            sceUsbdReleaseInterface(dev_handle, CTRL_INTERFACE);
+            sceUsbdReleaseInterface(dev_handle, BRIDGE_INTERFACE);
+            sceUsbdClose(dev_handle);
             dev_handle = nullptr;
             return false;
         }
@@ -108,9 +109,9 @@ bool PSVR2Device::connect(bool ignore_version) {
             LOG_ERROR << "Use PSVR2Updater to upgrade to firmware v06.00." << std::endl;
         }
 
-        libusb_release_interface(dev_handle, CTRL_INTERFACE);
-        libusb_release_interface(dev_handle, BRIDGE_INTERFACE);
-        libusb_close(dev_handle);
+        sceUsbdReleaseInterface(dev_handle, CTRL_INTERFACE);
+        sceUsbdReleaseInterface(dev_handle, BRIDGE_INTERFACE);
+        sceUsbdClose(dev_handle);
         dev_handle = nullptr;
         return false;
     }
@@ -128,9 +129,9 @@ bool PSVR2Device::reconnect(int retries) {
 
 void PSVR2Device::disconnect() {
     if (dev_handle) {
-        libusb_release_interface(dev_handle, CTRL_INTERFACE);
-        libusb_release_interface(dev_handle, BRIDGE_INTERFACE);
-        libusb_close(dev_handle);
+        sceUsbdReleaseInterface(dev_handle, CTRL_INTERFACE);
+        sceUsbdReleaseInterface(dev_handle, BRIDGE_INTERFACE);
+        sceUsbdClose(dev_handle);
         dev_handle = nullptr;
     }
 }
@@ -178,7 +179,7 @@ std::vector<uint8_t> PSVR2Device::get_config_desc(uint16_t length) {
 
 bool PSVR2Device::trigger_get_alt() {
     uint8_t buffer[1] = {0};
-    int res = libusb_control_transfer(dev_handle, LIBUSB_ENDPOINT_IN | LIBUSB_REQUEST_TYPE_STANDARD | LIBUSB_RECIPIENT_INTERFACE, LIBUSB_REQUEST_GET_INTERFACE, 0, CTRL_INTERFACE, buffer,
+    int res = sceUsbdControlTransfer(dev_handle, LIBUSB_ENDPOINT_IN | LIBUSB_REQUEST_TYPE_STANDARD | LIBUSB_RECIPIENT_INTERFACE, LIBUSB_REQUEST_GET_INTERFACE, 0, CTRL_INTERFACE, buffer,
                                       sizeof(buffer), 1000);
     return res >= 0;
 }

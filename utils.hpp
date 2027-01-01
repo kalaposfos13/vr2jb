@@ -48,11 +48,12 @@ inline std::filesystem::path get_executable_dir() {
 }
 
 inline std::string get_executable_relative_path(const std::string& rel_path) {
-    std::filesystem::path p(rel_path);
-    if (p.is_absolute()) {
-        return rel_path;
-    }
-    return (get_executable_dir() / p).lexically_normal().string();
+    return "/data/vr2jb/" + rel_path;
+    // std::filesystem::path p(rel_path);
+    // if (p.is_absolute()) {
+    //     return rel_path;
+    // }
+    // return (get_executable_dir() / p).lexically_normal().string();
 }
 
 }  // namespace Utils

@@ -4,3 +4,14 @@
 # vr2jb
 
 [See Jailbreak instructions here](https://github.com/BnuuySolutions/PSVR2Toolkit/wiki/Jailbreaking-your-headset)
+
+### Building
+
+```sh
+cmake -S . -B prospero-build -DCMAKE_BUILD_TYPE=Debug -G "Ninja" -DCMAKE_TOOLCHAIN_FILE=$PS5_PAYLOAD_SDK/toolchain/prospero.cmake
+cmake --build prospero-build
+```
+
+### Usage
+
+Put stuff from a release into /data/vr2jb/ on the console and run the payload

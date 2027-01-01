@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(vr2jb)
+project(vr2jb.elf)
 
 set(CMAKE_CXX_STANDARD 17)
 
@@ -47,10 +47,10 @@ if (BUILD_VR2BRIDGE)
     endif()
 endif()
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(libusb REQUIRED IMPORTED_TARGET libusb-1.0)
+# find_package(PkgConfig REQUIRED)
+# pkg_check_modules(libusb REQUIRED IMPORTED_TARGET libusb-1.0)
 
-add_executable(vr2jb
+add_executable(vr2jb.elf
     main.cpp
     device.cpp
     rw.cpp
@@ -59,7 +59,8 @@ add_executable(vr2jb
     shell.cpp
     downgrade.cpp)
 
-target_include_directories(vr2jb PUBLIC ${LIBUSB_INCLUDE_DIRS})
-target_link_libraries(vr2jb PUBLIC PkgConfig::libusb)
+# target_include_directories(vr2jb.elf PUBLIC ${LIBUSB_INCLUDE_DIRS})
+target_link_directories(vr2jb.elf PRIVATE $ENV{PS5_PAYLOAD_SDK}/target/lib/)
+target_link_libraries(vr2jb.elf PRIVATE SceUsbd)
 
-target_compile_definitions(vr2jb PUBLIC NOMINMAX)
+target_compile_definitions(vr2jb.elf PUBLIC NOMINMAX)

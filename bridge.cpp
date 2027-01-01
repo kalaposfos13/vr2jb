@@ -53,7 +53,9 @@ bool PSVR2Bridge::send_packet(uint8_t type, uint32_t session_id, const uint8_t* 
     }
 
     int actual;
-    return (libusb_bulk_transfer(dev, 0x04, tx_buf.data(), static_cast<int>(tx_buf.size()), &actual, 1000) == 0);
+    int r = sceUsbdBulkTransfer(dev, 0x04, tx_buf.data(), static_cast<int>(tx_buf.size()), &actual, 1000);
+    // LOG_INFO << "[+] r = " << r << " actual = " << actual << std::endl;
+    return r == 0;
 }
 
 void PSVR2Bridge::upload(const std::string& local_path, const std::string& remote_path) {
@@ -117,7 +119,7 @@ void PSVR2Bridge::download(const std::string& remote_path, const std::string& lo
 
     int timeouts = 0;
     while (!transmission_ended) {
-        int r = libusb_bulk_transfer(dev, 0x84, rx_buf, sizeof(rx_buf), &actual_length, 2000);
+        int r = sceUsbdBulkTransfer(dev, 0x84, rx_buf, sizeof(rx_buf), &actual_length, 2000);
         if (r == 0) {
             if (actual_length > 0) {
                 timeouts = 0;  // Reset timeout counter on successful read
@@ -208,7 +210,7 @@ static void rx_thread_mux(RxThreadCtx* ctx) {
     int actual_length;
 
     while (*ctx->keep_running) {
-        int r = libusb_bulk_transfer(ctx->dev_handle, 0x84, buf, sizeof(buf), &actual_length, 1000);
+        int r = sceUsbdBulkTransfer(ctx->dev_handle, 0x84, buf, sizeof(buf), &actual_length, 1000);
 
         if (r == 0 && actual_length > 0) {
             size_t offset = 0;
@@ -261,7 +263,7 @@ void PSVR2Bridge::shell(const std::string& shell_cmd, uint32_t attach_session_id
         uint8_t buf[0x1000];
         int actual;
         while (current_session_id == 0) {
-            int r = libusb_bulk_transfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
+            int r = sceUsbdBulkTransfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
             if (r == 0 && actual > 0) {
                 size_t offset = 0;
                 while (offset + sizeof(PacketHeader) <= (size_t)actual) {
@@ -272,7 +274,7 @@ void PSVR2Bridge::shell(const std::string& shell_cmd, uint32_t attach_session_id
                     }
                     offset += sizeof(PacketHeader) + hdr->length;
                 }
-            } else if (r != 0 && r != LIBUSB_ERROR_TIMEOUT) {
+            } else if (r != 0 && r != 0x80240000 - LIBUSB_ERROR_TIMEOUT) {
                 LOG_ERROR << "[-] Failed to get session ID." << std::endl;
                 return;
             }
@@ -372,7 +374,7 @@ void PSVR2Bridge::list_sessions() {
     uint8_t buf[0x1000];
     int actual;
     while (true) {
-        int r = libusb_bulk_transfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
+        int r = sceUsbdBulkTransfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
         if (r == 0 && actual > 0) {
             size_t offset = 0;
             while (offset + sizeof(PacketHeader) <= (size_t)actual) {
@@ -407,7 +409,7 @@ bool PSVR2Bridge::recv_mod_response() {
     int actual = 0;
     int timeouts = 0;
     while (timeouts < 10) {
-        int r = libusb_bulk_transfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
+        int r = sceUsbdBulkTransfer(dev, 0x84, buf, sizeof(buf), &actual, 1000);
         if (r == 0 && actual > 0) {
             size_t offset = 0;
             while (offset + sizeof(PacketHeader) <= static_cast<size_t>(actual)) {

@@ -1,0 +1,8 @@
+{
+  "name": "vr2jb",
+  "version": "1.0.0",
+  "dependencies": [
+    "libusb",
+    "pkgconf"
+  ]
+}
